@@ -1,0 +1,591 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>A Grande Aventura Jurássica</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin:0; width:100%; height:100%; overflow:hidden; background:#102b27; font-family:system-ui, sans-serif; }
+  #game { width:100%; height:100%; display:block; }
+  #hud { position:fixed; inset:12px 12px auto 12px; display:flex; justify-content:space-between; align-items:flex-start; gap:10px; pointer-events:none; z-index:3; }
+  .pill { background:rgba(13,43,35,.82); border:2px solid rgba(255,255,255,.7); color:#fff; border-radius:18px; padding:9px 14px; font-weight:800; box-shadow:0 3px 0 rgba(0,0,0,.18); }
+  #message { position:fixed; top:76px; left:50%; transform:translateX(-50%); max-width:90vw; text-align:center; color:white; font-weight:800; text-shadow:0 2px 4px #15352d; pointer-events:none; z-index:3; }
+  #controls { position:fixed; bottom: max(16px, env(safe-area-inset-bottom)); left:0; right:0; display:flex; justify-content:space-between; padding:0 18px; z-index:4; pointer-events:none; }
+  .cluster { display:flex; gap:12px; pointer-events:auto; }
+  #controls .cluster:first-child { width:148px; flex-wrap:wrap; gap:8px; }
+  .control { width:64px; height:64px; border:3px solid rgba(255,255,255,.85); border-radius:22px; background:rgba(16,57,44,.76); color:white; font-size:29px; font-weight:900; box-shadow:0 5px 0 rgba(0,0,0,.22); touch-action:none; user-select:none; }
+  .control:active { transform:translateY(3px); box-shadow:0 2px 0 rgba(0,0,0,.22); background:#2d8154; }
+  #jump { width:82px; height:82px; border-radius:50%; background:rgba(235,151,43,.92); color:#26351f; }
+  #pause { pointer-events:auto; border:0; font-size:20px; cursor:pointer; }
+  #overlay { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(7,29,25,.72); }
+  .panel { max-width:460px; width:100%; background:#f7f1d8; color:#253c2b; border-radius:26px; padding:26px; text-align:center; box-shadow:0 12px 50px #0008; }
+  .panel h1 { margin:0 0 8px; font-size:clamp(26px,6vw,40px); line-height:1.05; }
+  .panel p { line-height:1.45; }
+  .start { border:0; border-radius:16px; background:#28784b; color:white; padding:14px 24px; font-size:18px; font-weight:900; cursor:pointer; }
+  .small { font-size:13px; opacity:.8; }
+  @media (min-width:850px) { #controls { opacity:.78; } .control { width:60px;height:60px; } #jump { width:72px;height:72px; } }
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="hud">
+  <div class="pill">🥚 Ovos: <span id="eggs">0</span>/12</div>
+  <div style="display:flex;gap:8px;align-items:center">
+    <div class="pill" id="stage">🌿 Floresta tropical</div>
+    <button class="pill" id="pause" aria-label="Pausar">Ⅱ</button>
+  </div>
+</div>
+<div id="message">Encontre os ovos e explore a floresta!</div>
+<div id="controls">
+  <div class="cluster">
+    <button class="control" id="left" aria-label="Esquerda">←</button>
+    <button class="control" id="right" aria-label="Direita">→</button>
+    <button class="control" id="up" aria-label="Ir para o fundo">↖</button>
+    <button class="control" id="down" aria-label="Vir para frente">↘</button>
+  </div>
+  <div class="cluster">
+    <button class="control" id="jump" aria-label="Pular">↑</button>
+  </div>
+</div>
+<div id="overlay">
+  <div class="panel">
+    <div style="font-size:54px">🦖</div>
+    <h1>A Grande Aventura Jurássica</h1>
+    <p>Ajude o pequeno T-Rex a recuperar os 12 ovos espalhados pela ilha! Explore três regiões, encontre os amigos e prepare-se para uma grande comemoração.</p>
+    <p><b>Computador:</b> setas para andar e mudar de trilha, espaço para pular.<br><b>Celular:</b> use os botões na tela.</p>
+    <button class="start" id="start">Começar aventura</button>
+    <p class="small">12 ovos • 3 regiões • caminhos secretos • sem vidas limitadas</p>
+  </div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const canvas = document.querySelector('#game');
+const renderer = new THREE.WebGLRenderer({canvas, antialias:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.7));
+renderer.setSize(innerWidth, innerHeight);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color('#9bd8d0');
+scene.fog = new THREE.Fog('#9bd8d0', 20, 55);
+
+const camera = new THREE.PerspectiveCamera(39, innerWidth/innerHeight, .1, 100);
+camera.position.set(0, 5.5, 15.2);
+
+scene.add(new THREE.HemisphereLight(0xe6ffff, 0x547044, 2.0));
+const sun = new THREE.DirectionalLight(0xfff1c5, 2.5);
+sun.position.set(-5, 12, 8); sun.castShadow = true;
+sun.shadow.mapSize.set(1024,1024); scene.add(sun);
+
+const mat = (color, roughness=.85) => new THREE.MeshStandardMaterial({color, roughness});
+const green = mat('#66b957'), belly = mat('#b8dc78'), dark = mat('#315b38'), brown = mat('#8c603b'), grass = mat('#4d9b50'), leaf = mat('#2f814b'), eggMat = mat('#fff1bd');
+const jungleTop = grass;
+const valleyTop = mat('#78a85b');
+const volcanicTop = mat('#a66d4d');
+const stoneSide = mat('#75665a');
+const groundY = 0;
+
+function box(w,h,d,material,x,y,z, parent=scene) {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+  m.position.set(x,y,z); m.castShadow=true; m.receiveShadow=true; parent.add(m); return m;
+}
+function sphere(rx,ry,rz,material,x,y,z,parent=scene) {
+  const m = new THREE.Mesh(new THREE.SphereGeometry(1,20,16), material);
+  m.scale.set(rx,ry,rz); m.position.set(x,y,z); m.castShadow=true; parent.add(m); return m;
+}
+
+// Layered hills and distant mountains
+for(let i=0;i<10;i++){
+  const hill=sphere(5+Math.random()*3,2+Math.random()*2,2,mat(i%2?'#72b96b':'#80c77a'),-15+i*4,1.5,-13);
+  hill.castShadow=false;
+}
+for(let i=0;i<8;i++){
+  const trunk=box(.45,2.5,.45,brown,-13+i*4.2,1.25,-3.8);
+  sphere(1.5,1.7,1.2,leaf,trunk.position.x,3.0,-3.8);
+  sphere(1.0,1.1,.9,mat('#55a65b'),trunk.position.x+.7,2.8,-4.1);
+}
+// Main ground platforms
+const platforms = [];
+function platform(x,w,y=0,z=0,depth=3,topMaterial=grass,sideMaterial=null){
+  const p=box(w,.7,depth,sideMaterial || mat('#8b6845'),x,y-.35,z);
+  box(w,.16,depth,topMaterial,x,y+.08,z);
+  platforms.push({min:x-w/2,max:x+w/2,minZ:z-depth/2,maxZ:z+depth/2,top:y+.16});
+  return p;
+}
+platform(0,12,0,0,4);
+platform(14,8,0,0,4);
+platform(25,8,0,0,10); // área larga de bifurcação
+platform(36,10,0,0,4);
+platform(48,9,0,0,10); // reencontro das duas trilhas
+// Rota secreta em uma segunda faixa de profundidade: não cruza nem se sobrepõe
+// à trilha principal. As áreas largas em x=25 e x=48 permitem mudar de faixa.
+const secretLaneZ=-4.6;
+platform(30.5,4.2,0,secretLaneZ,2.8);
+platform(34.5,4.2,0,secretLaneZ,2.8);
+platform(38.5,4.2,0,secretLaneZ,2.8);
+platform(42.5,4.2,0,secretLaneZ,2.8);
+platform(46.0,3.2,0,secretLaneZ,2.8);
+
+// Região 2 — Vale dos Gigantes: trilhas de terra, pedras e troncos.
+platform(57.5,8,0,0,4,valleyTop,stoneSide);
+platform(67,8,0,0,4,valleyTop,stoneSide);
+platform(77,10,0,0,10,valleyTop,stoneSide); // bifurcação do vale
+platform(82,3.8,0,secretLaneZ,2.8,valleyTop,stoneSide);
+platform(86,3.8,0,secretLaneZ,2.8,valleyTop,stoneSide);
+platform(90,3.8,0,secretLaneZ,2.8,valleyTop,stoneSide);
+platform(96,10,0,0,10,valleyTop,stoneSide); // reencontro
+platform(107,8,0,0,4,valleyTop,stoneSide);
+platform(117,8,0,0,4,valleyTop,stoneSide);
+
+// Região 3 — Vulcão Misterioso: plataformas de rocha escura e bordas quentes.
+platform(127,9,0,0,4,volcanicTop,mat('#654d49'));
+platform(137,10,0,0,10,volcanicTop,mat('#654d49')); // bifurcação vulcânica
+platform(137,3.8,0,secretLaneZ,2.8,volcanicTop,mat('#654d49'));
+platform(141,3.8,0,secretLaneZ,2.8,volcanicTop,mat('#654d49'));
+platform(145,3.8,0,secretLaneZ,2.8,volcanicTop,mat('#654d49'));
+platform(151,10,0,0,10,volcanicTop,mat('#654d49')); // reencontro
+platform(162,8,0,0,4,volcanicTop,mat('#654d49'));
+platform(172,10,0,0,5,volcanicTop,mat('#654d49'));
+
+// Water gaps visually below ground
+const waterMat = new THREE.MeshStandardMaterial({color:'#47b8c6', transparent:true, opacity:.85, roughness:.35});
+const waterA=box(60,.12,8,waterMat,24,-2.3,-.5);
+const waterB=box(60,.12,8,waterMat,43,-2.3,-.5);
+
+// Friendly 3D T-Rex: rounded shapes, expressive face and articulated limbs
+const trex = new THREE.Group(); scene.add(trex);
+const skin = mat('#58b94f'), skinLight = mat('#7bd35f'), skinDark = mat('#398d42');
+const cream = mat('#e6eaa7'), mouthMat = mat('#49312f'), toothMat = mat('#fff4d7');
+const eyeWhite = mat('#fffdf0'), irisMat = mat('#6b482c'), pupilMat = mat('#18251d');
+const clawMat = mat('#f1d9a0');
+// Body and chest
+sphere(.76,.63,.66,skin,-.08,.98,0,trex);
+sphere(.47,.57,.48,cream,.30,.82,.37,trex);
+sphere(.52,.43,.50,skin,.36,1.28,0,trex);
+// Cabeça articulada: o pivô permite inclinar e reagir sem alterar a física do corpo.
+const headPivot = new THREE.Group();
+headPivot.position.set(.45,1.55,0);
+trex.add(headPivot);
+const headSphere = (rx,ry,rz,material,x,y,z) =>
+  sphere(rx,ry,rz,material,x-.45,y-1.55,z,headPivot);
+// Neck and oversized head
+headSphere(.43,.52,.43,skin,.48,1.47,0);
+headSphere(.53,.48,.48,skin,.73,1.76,0);
+// Broad rounded snout and lower jaw
+headSphere(.52,.27,.43,skinLight,1.04,1.54,.02);
+headSphere(.43,.14,.37,skin,.99,1.34,.02);
+headSphere(.42,.055,.34,mouthMat,1.02,1.405,.035);
+// Tiny friendly teeth along the smile
+for(let i=0;i<4;i++){
+  const tooth=new THREE.Mesh(new THREE.ConeGeometry(.045,.10,8),toothMat);
+  tooth.position.set(.76+i*.16-.45,1.39-1.55,.34); tooth.rotation.z=Math.PI; headPivot.add(tooth);
+}
+// Big eyes on both sides, with highlights and blinking
+const eyes=[];
+for(const side of [-1,1]){
+  headSphere(.205,.225,.105,skinDark,.70,1.91,side*.405);
+  const whiteEye=headSphere(.155,.17,.095,eyeWhite,.73,1.92,side*.475);
+  const irisEye=headSphere(.085,.105,.055,irisMat,.77,1.91,side*.548);
+  const pupilEye=headSphere(.050,.072,.035,pupilMat,.785,1.91,side*.588);
+  const shineEye=headSphere(.027,.033,.018,mat('#ffffff'),.80,1.96,side*.615);
+  eyes.push([whiteEye,irisEye,pupilEye,shineEye]);
+  // nostril and soft brow
+  headSphere(.045,.035,.025,skinDark,1.36,1.61,side*.24);
+  const brow=headSphere(.19,.055,.09,skinDark,.70,2.10,side*.43);
+  brow.rotation.z=.12;
+  // Rosy cheek gives the face a softer, child-friendly expression.
+  headSphere(.105,.075,.035,mat('#e98d79'),.88,1.48,side*.405);
+}
+// Small rounded back ridges add a recognizable dinosaur silhouette.
+for(let i=0;i<5;i++){
+  const ridge=new THREE.Mesh(new THREE.ConeGeometry(.13,.27,8),skinDark);
+  ridge.position.set(-.42+i*.27,1.53-Math.abs(2-i)*.035,-.02);
+  ridge.rotation.z=-Math.PI/2;
+  trex.add(ridge);
+}
+// Tail, slightly tapered through overlapping rounded segments
+const tailBase=sphere(.30,.29,.58,skin,-.72,1.05,0,trex); tailBase.rotation.z=-.18;
+const tailMid=sphere(.19,.19,.60,skin,-1.20,.88,0,trex); tailMid.rotation.z=-.28;
+const tailTip=sphere(.10,.11,.46,skinDark,-1.64,.66,0,trex); tailTip.rotation.z=-.35;
+// Small arms with two visible claws
+const arms=[];
+for(const side of [-1,1]){
+  const arm=new THREE.Group(); arm.position.set(.35,1.25,side*.40); trex.add(arm);
+  const upper=sphere(.12,.22,.13,skinDark,0,-.10,0,arm); upper.rotation.z=-.25;
+  const hand=sphere(.12,.13,.13,skinLight,.07,-.27,0,arm);
+  for(let c=0;c<2;c++){
+    const claw=sphere(.035,.07,.035,clawMat,.13,-.31,(c-.5)*.10,arm); claw.rotation.z=-.35;
+  }
+  arms.push(arm);
+}
+// Short legs with broad feet and three rounded toes
+const legs=[];
+for(const side of [-1,1]){
+  const leg=new THREE.Group(); leg.position.set(-.20,.52,side*.32); trex.add(leg);
+  sphere(.22,.32,.21,skinDark,0,-.12,0,leg);
+  sphere(.27,.14,.27,skinLight,.13,-.35,.05,leg);
+  for(let t=0;t<3;t++) sphere(.075,.065,.075,clawMat,.31,-.38,(t-1)*.13+.05,leg);
+  legs.push(leg);
+}
+trex.position.set(-4,.16,0);
+// Eggs
+const eggs = [];
+function makeEgg(x,y,z){
+  const g=new THREE.Group(); scene.add(g);
+  const e=new THREE.Mesh(new THREE.SphereGeometry(.32,20,18),eggMat);
+  e.scale.set(.78,1.15,.78); e.position.y=.38; e.castShadow=true; g.add(e);
+  sphere(.09,.08,.09,mat('#e6b85d'),0,.64,.12,g);
+  g.position.set(x,y,z); eggs.push({group:g,collected:false,baseY:y});
+}
+makeEgg(4,.16,0); makeEgg(36.2,.16,secretLaneZ); makeEgg(34,.16,0);
+// 4 ovos por região. Um dos ovos de cada região fica em um pequeno desvio opcional.
+makeEgg(18,.16,0); // floresta: quarto ovo
+makeEgg(64,.16,0); makeEgg(78,.16,0); makeEgg(86.2,.16,secretLaneZ); makeEgg(103,.16,0);
+makeEgg(130,.16,0); makeEgg(137,.16,0); makeEgg(143.2,.16,secretLaneZ); makeEgg(166,.16,0);
+// Halo discreto destaca o ovo opcional na passarela elevada.
+const secretEggHalo=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,8,28),new THREE.MeshBasicMaterial({color:'#ffe28a',transparent:true,opacity:.62}));
+secretEggHalo.position.set(36.2,.34,secretLaneZ); secretEggHalo.rotation.x=Math.PI/2; scene.add(secretEggHalo);
+
+// Decorative rocks and logs
+for(const [x,y,s] of [[11,.3,.7],[27,.35,.9],[40,.35,.8]]){
+  const r=sphere(s*.8,s*.45,s*.55,mat('#8b9b83'),x,y,0); r.castShadow=true;
+}
+// Entrada da rota secreta: portal na faixa de trás, com placa visível desde a bifurcação.
+const secretArch=box(.28,1.55,.28,mat('#79583d'),30.5,1.0,secretLaneZ-1.05);
+const secretArchTop=box(1.35,.25,.34,mat('#79583d'),30.5,1.82,secretLaneZ-1.05);
+sphere(.72,.28,.48,leaf,30.5,2.03,secretLaneZ-1.05);
+const sign=box(1.35,.62,.12,mat('#e9d39a'),27.4,.48,-2.0);
+const markerMat=new THREE.MeshStandardMaterial({color:'#f3cf65', emissive:'#8b6422', emissiveIntensity:.22, roughness:.55});
+for(const x of [31.5,35.5,39.5,43.5]){
+ const marker=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,.045,16),markerMat);
+ marker.position.set(x,.17,secretLaneZ); marker.castShadow=false; scene.add(marker);
+}
+// distant volcano
+const volcano = new THREE.Mesh(new THREE.ConeGeometry(5,8,8),mat('#a96b53'));
+volcano.position.set(153,3,-13); volcano.castShadow=false; scene.add(volcano);
+const crater=sphere(1.1,.25,1.1,mat('#f49a45'),153,6.6,-13); crater.castShadow=false;
+
+// Cenários próprios de cada região, posicionados fora da área de corrida.
+const valleyRocks=[];
+for(let i=0;i<18;i++){
+ const x=59+i*3.1, z=-6.3-(i%3)*.45, scale=.55+(i%4)*.16;
+ const rock=sphere(scale,scale*.72,scale*.8,mat(i%2?'#8c927c':'#777f70'),x,scale*.45,z);
+ rock.castShadow=false; valleyRocks.push(rock);
+}
+for(let i=0;i<12;i++){
+ const x=60+i*4.2;
+ const log=sphere(.22,.22,1.1,mat('#86613f'),x,.23,-3.5);
+ log.rotation.y=.18; log.castShadow=false;
+}
+// Formações rochosas altas dão escala ao Vale dos Gigantes.
+for(let i=0;i<7;i++){
+ const peak=new THREE.Mesh(new THREE.ConeGeometry(2.0+(i%3)*.45,4.0+(i%2)*1.2,6),mat('#82917e'));
+ peak.position.set(59+i*8.2,1.8,-12.5); peak.castShadow=false; scene.add(peak);
+}
+// Vulcões menores ao fundo e rios de lava decorativos (sem colisão).
+for(let i=0;i<5;i++){
+ const x=119+i*12;
+ const peak=new THREE.Mesh(new THREE.ConeGeometry(2.5+(i%2)*.8,4.5+(i%3)*.7,7),mat('#79534d'));
+ peak.position.set(x,2.0,-13); peak.castShadow=false; scene.add(peak);
+ const glow=sphere(.55,.12,.55,mat('#ff9b43'),x,4.0,-13); glow.castShadow=false;
+}
+const lavaMat=new THREE.MeshStandardMaterial({color:'#f06b32',emissive:'#a83212',emissiveIntensity:.5,roughness:.5});
+for(const x of [124,134,148,158]){
+ const stream=box(3,.10,.38,lavaMat,x,-1.8,-2.6); stream.castShadow=false;
+}
+
+// Amigos dinossauros: encontros visuais ao final de cada região e festa no destino.
+function makeFriend(kind,x,z,bodyColor,detailColor){
+ const g=new THREE.Group(); scene.add(g); g.position.set(x,.16,z);
+ const bm=mat(bodyColor), dm=mat(detailColor), creamFriend=mat('#e9e5b5');
+ sphere(.62,.48,.48,bm,0,.83,0,g);
+ sphere(.43,.52,.40,bm,.36,1.23,0,g);
+ sphere(.48,.25,.37,bm,.65,1.16,.02,g);
+ sphere(.35,.12,.30,creamFriend,.67,.96,.02,g);
+ sphere(.10,.12,.08,mat('#fffdf0'),.50,1.37,.34,g);
+ sphere(.045,.065,.04,mat('#1c2921'),.53,1.37,.40,g);
+ for(let i=0;i<4;i++) sphere(.09,.20,.09,dm,-.28+i*.18,1.23,-.28,g);
+ for(const side of [-1,1]){
+  sphere(.14,.25,.14,bm,-.2,.38,side*.27,g);
+  sphere(.20,.10,.18,dm,-.08,.23,side*.27,g);
+ }
+ if(kind==='trike'){
+  const frill=sphere(.39,.38,.12,dm,.25,1.52,0,g);
+  for(let i=0;i<3;i++){
+   const horn=new THREE.Mesh(new THREE.ConeGeometry(.075,.34,8),creamFriend);
+   horn.position.set(.70+i*.13,1.37+(i===1?.14:0),i===0?-.19:(i===2?.19:0)); horn.rotation.z=-.85; g.add(horn);
+  }
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.10,.28,8),creamFriend); nose.position.set(.94,1.29,0); nose.rotation.z=-Math.PI/2; g.add(nose);
+ } else if(kind==='brachio'){
+  const neck=sphere(.18,.78,.18,bm,.35,1.95,0,g); neck.rotation.z=-.22;
+  sphere(.29,.25,.27,bm,.56,2.65,0,g);
+  sphere(.055,.06,.05,mat('#fffdf0'),.70,2.68,.22,g);
+  sphere(.025,.035,.025,mat('#1c2921'),.72,2.68,.26,g);
+ } else {
+  const shell=sphere(.48,.38,.48,dm,-.10,1.08,0,g);
+  for(let i=0;i<5;i++){
+   const spike=new THREE.Mesh(new THREE.ConeGeometry(.10,.32,7),creamFriend);
+   spike.position.set(-.42+i*.16,1.40,(i%2?-.28:.28)); g.add(spike);
+  }
+  const club=sphere(.25,.22,.25,dm,-.80,.88,0,g);
+ }
+ g.userData.baseY=.16; g.userData.phase=Math.random()*6;
+ return g;
+}
+const friends=[
+ makeFriend('trike',54.0,-.4,'#e6a45a','#d96f48'),
+ makeFriend('brachio',110,-.5,'#77b7cf','#4c879e'),
+ makeFriend('anky',168,-.35,'#d3b56d','#92764c')
+];
+// Um portal festivo marca o fim da jornada.
+const finishArch=box(.35,3.2,.35,mat('#e9b84e'),176,1.7,0);
+box(3.0,.32,.42,mat('#e9b84e'),176,3.25,0);
+for(let i=0;i<5;i++){
+ const balloon=sphere(.28,.36,.28,mat(['#ed6c59','#f1d15a','#6ab6d4','#a98bd2','#7fc77a'][i]),174.8+i*.6,3.9,0);
+ balloon.castShadow=false;
+}
+const partyConfetti=[];
+for(let i=0;i<24;i++){
+ const piece=sphere(.07,.10,.07,mat(['#f4d35e','#ee6c4d','#69b7d2','#a78bce','#72bf78'][i%5]),173+(i%8)*.85,2.2+Math.floor(i/8)*.72,-.4+(i%3)*.35);
+ piece.castShadow=false; partyConfetti.push({mesh:piece,phase:i*.7});
+}
+
+// Controls
+const keys={left:false,right:false,up:false,down:false};
+let jumpQueued=false, running=false, paused=false, finished=false;
+const held = (id,key) => {
+ const el=document.getElementById(id);
+ const on=e=>{e.preventDefault(); keys[key]=true;};
+ const off=e=>{e.preventDefault(); keys[key]=false;};
+ el.addEventListener('pointerdown',on); ['pointerup','pointercancel','pointerleave'].forEach(ev=>el.addEventListener(ev,off));
+};
+held('left','left'); held('right','right'); held('up','up'); held('down','down');
+const jumpBtn=document.getElementById('jump');
+jumpBtn.addEventListener('pointerdown',e=>{e.preventDefault();jumpQueued=true;});
+addEventListener('keydown',e=>{
+ if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code)) e.preventDefault();
+ if(e.code==='ArrowLeft') keys.left=true;
+ if(e.code==='ArrowRight') keys.right=true;
+ if(e.code==='ArrowUp' || e.code==='KeyW') keys.up=true;
+ if(e.code==='ArrowDown' || e.code==='KeyS') keys.down=true;
+ if(e.code==='Space') jumpQueued=true;
+ if(e.code==='Escape') togglePause();
+});
+addEventListener('keyup',e=>{
+ if(e.code==='ArrowLeft') keys.left=false;
+ if(e.code==='ArrowRight') keys.right=false;
+ if(e.code==='ArrowUp' || e.code==='KeyW') keys.up=false;
+ if(e.code==='ArrowDown' || e.code==='KeyS') keys.down=false;
+});
+document.getElementById('pause').onclick=togglePause;
+function togglePause(){
+ if(!running || finished) return;
+ paused=!paused;
+ document.getElementById('message').textContent=paused?'Aventura pausada':'Continue procurando os ovos!';
+}
+document.getElementById('start').onclick=()=>{
+ document.getElementById('overlay').style.display='none';
+ running=true;
+};
+const overlay=(title,body,button)=>{
+ document.querySelector('.panel h1').textContent=title;
+ document.querySelector('.panel p').innerHTML=body;
+ document.getElementById('start').textContent=button;
+ document.getElementById('overlay').style.display='flex';
+};
+document.getElementById('start').addEventListener('click',()=>{
+ if(finished){ location.reload(); }
+});
+
+// Physics and checkpoints
+let vx=0, vy=0, grounded=true, lastSafeX=-4, lastSafeY=.16, lastSafeZ=0, collected=0;
+const clock=new THREE.Clock();
+let currentRegion=0;
+const regionData=[
+ {start:-10,end:56,label:'🌿 Floresta tropical',message:'Explore a floresta e encontre os ovos!'},
+ {start:56,end:118,label:'🪨 Vale dos gigantes',message:'O vale dos gigantes espera por você!'},
+ {start:118,end:176,label:'🌋 Vulcão misterioso',message:'Cuidado com o calor! Os ovos estão por perto!'}
+];
+const skyColors=[new THREE.Color('#9bd8d0'),new THREE.Color('#b7d7c3'),new THREE.Color('#e9a18a')];
+function update(dt){
+ if(!running||paused||finished) return;
+ const region=trex.position.x<56?0:(trex.position.x<118?1:2);
+ if(region!==currentRegion){
+   currentRegion=region;
+   document.getElementById('stage').textContent=regionData[region].label;
+   document.getElementById('message').textContent=regionData[region].message;
+ }
+ const speed=6.2, accel=22, depthSpeed=5.2;
+ const dir=(keys.right?1:0)-(keys.left?1:0);
+ vx += (dir*speed-vx)*Math.min(1,accel*dt);
+ if(!dir) vx*=Math.pow(.001,dt);
+ trex.position.x += vx*dt;
+ const depthDir=(keys.down?1:0)-(keys.up?1:0);
+ trex.position.z += depthDir*depthSpeed*dt;
+ trex.position.z=Math.max(-5.8,Math.min(2.8,trex.position.z));
+ if(jumpQueued && grounded){vy=8.4; grounded=false;}
+ jumpQueued=false;
+ const previousY=trex.position.y;
+ vy-=19*dt;
+ trex.position.y += vy*dt;
+ // Platform collision: detect crossing the platform surface while descending.
+ grounded=false;
+ trex.position.x=Math.max(-5,trex.position.x);
+ if(vy<=0){
+   // Só permite pouso quando o personagem está sobre a plataforma também no eixo de profundidade.
+   let landingTop=null;
+   for(const p of platforms){
+     const overlapsX=trex.position.x>p.min-.35 && trex.position.x<p.max+.35;
+     const overlapsZ=trex.position.z>p.minZ-.35 && trex.position.z<p.maxZ+.35;
+     const crossedTop=previousY>=p.top-.02 && trex.position.y<=p.top;
+     if(overlapsX && overlapsZ && crossedTop && (landingTop===null || p.top>landingTop)) landingTop=p.top;
+   }
+   if(landingTop!==null){
+     trex.position.y=landingTop;
+     vy=0;
+     grounded=true;
+   }
+ }
+ // Safe checkpoint updates, including the height of raised platforms.
+ if(grounded){lastSafeX=trex.position.x; lastSafeY=trex.position.y; lastSafeZ=trex.position.z;}
+ if(trex.position.y < -4){
+   trex.position.set(lastSafeX,lastSafeY,lastSafeZ); vy=0; vx=0; grounded=true;
+   document.getElementById('message').textContent='Ops! Vamos tentar de novo!';
+   setTimeout(()=>{if(running&&!paused)document.getElementById('message').textContent='Encontre os ovos e explore a floresta!';},1400);
+ }
+ // Eggs
+ for(const egg of eggs){
+   if(egg.collected) continue;
+   egg.group.rotation.y += dt*1.2;
+   egg.group.position.y=egg.baseY+Math.sin(performance.now()*.002+egg.group.position.x)*.12;
+   if(trex.position.distanceTo(egg.group.position)<1.25 && Math.abs(trex.position.y-egg.baseY)<1.7){
+     egg.collected=true; egg.group.visible=false; collected++;
+     document.getElementById('eggs').textContent=collected;
+     document.getElementById('message').textContent='Muito bem! Você encontrou um ovo!';
+     setTimeout(()=>{if(running&&!paused)document.getElementById('message').textContent='Continue explorando a floresta!';},1300);
+   }
+ }
+ // finish gate
+ if(trex.position.x>174){
+   finished=true; running=false;
+   overlay('A ilha está salva! 🦖','Você atravessou as três regiões e encontrou <b>'+collected+' de 12 ovos</b>.<br><br>Seus amigos estão reunidos para comemorar!<br><br><b>Parabéns, pequeno explorador!</b>','Jogar novamente');
+ }
+ // animation and facing
+ if(dir) trex.rotation.y = dir<0 ? Math.PI : 0;
+ const moving=Math.abs(vx)>.5 && grounded;
+ const t=performance.now()*.012;
+ headPivot.rotation.z=moving?Math.sin(t)*.045:Math.sin(t*.42)*.025;
+ headPivot.rotation.x=Math.sin(t*.35)*.018;
+ legs[0].rotation.z=moving?Math.sin(t)*.38:0;
+ legs[1].rotation.z=moving?-Math.sin(t)*.38:0;
+ arms[0].rotation.z=moving?-.18+Math.sin(t)*.12:Math.sin(t*.45)*.035;
+ arms[1].rotation.z=moving?-.18-Math.sin(t)*.12:Math.sin(t*.45)*.035;
+ tailBase.rotation.z=-.18+Math.sin(t*.5)*.10;
+ tailMid.rotation.z=-.28+Math.sin(t*.5)*.13;
+ tailTip.rotation.z=-.35+Math.sin(t*.5)*.15;
+ const blinkPhase=(performance.now()%4200)/4200;
+ const blink=blinkPhase>.91 && blinkPhase<.96 ? .12 : 1;
+ for(const eye of eyes){ eye[0].scale.y=.17*blink; eye[1].scale.y=.105*blink; eye[2].scale.y=.072*blink; eye[3].scale.y=.033*blink; }
+ // Camera follows both axes so the two routes remain readable.
+ camera.position.x += (trex.position.x+3-camera.position.x)*Math.min(1,dt*3);
+ camera.position.z += (trex.position.z+15.2-camera.position.z)*Math.min(1,dt*2);
+ camera.lookAt(camera.position.x,2.1,trex.position.z);
+}
+
+// Vegetação em camadas: toda a decoração fica atrás da área de salto.
+// Mantemos a faixa próxima ao chão e às bordas das plataformas livre para
+// que os vãos sejam fáceis de identificar durante a corrida.
+const trunkMat = mat('#765038');
+const canopyMats = [
+ mat('#2f814b'), mat('#398f50'), mat('#4b9f58'), mat('#68b765')
+];
+const fernMat = mat('#348d4b');
+const swayingFoliage = [];
+const clearGap = (x) =>
+  (x > 5.2 && x < 10.8) ||
+  (x > 28.2 && x < 31.8) ||
+  (x > 40.2 && x < 43.8);
+
+// Fileira de árvores maiores, em um plano bem distante do percurso.
+for(let i=0;i<24;i++){
+ const x=-10+i*2.75;
+ if(clearGap(x)) continue;
+ const z=-7.2-(i%3)*.35;
+ const h=2.7+(i%4)*.35;
+ const trunk=box(.28,h,.28,trunkMat,x,h/2-.05,z);
+ trunk.castShadow=false;
+ const crownY=h+.25;
+ const crown=sphere(.95,1.05,.82,canopyMats[i%canopyMats.length],x,crownY,z);
+ const crownLeft=sphere(.72,.78,.7,canopyMats[(i+1)%canopyMats.length],x-.62,crownY-.18,z-.12);
+ const crownRight=sphere(.72,.82,.7,canopyMats[(i+2)%canopyMats.length],x+.62,crownY-.12,z+.1);
+ swayingFoliage.push({mesh:crown,phase:i*.7,amount:.018});
+ swayingFoliage.push({mesh:crownLeft,phase:i*.7+1,amount:.025});
+ swayingFoliage.push({mesh:crownRight,phase:i*.7+2,amount:.025});
+}
+
+// Arbustos baixos e samambaias apenas no fundo: nunca invadem a silhueta
+// do piso, os vãos ou a área imediatamente à frente do personagem.
+for(let i=0;i<34;i++){
+ const x=-9+i*1.85;
+ if(clearGap(x)) continue;
+ const z=-4.9-(i%2)*.25;
+ sphere(.52,.34,.42,canopyMats[(i+2)%canopyMats.length],x,.18,z);
+ for(let fr=0;fr<3;fr++){
+   const blade=sphere(.10,.48,.12,fernMat,x+(fr-1)*.20,.42,z+.12);
+   blade.rotation.z=(fr-1)*.42;
+   blade.castShadow=false;
+   swayingFoliage.push({mesh:blade,phase:i*.55+fr,amount:.055});
+ }
+}
+
+// Pequenas flores coloridas em pontos seguros do fundo, sem decoração
+// sobre as plataformas nem junto às bordas dos buracos.
+const flowerMats=[mat('#f3d56b'),mat('#f4a6a6'),mat('#f5e8c8')];
+for(let i=0;i<16;i++){
+ const x=-6+i*3.55;
+ if(clearGap(x)) continue;
+ const z=-3.9;
+ const stem=box(.045,.38,.045,grass,x,.19,z);
+ stem.castShadow=false;
+ sphere(.12,.12,.12,flowerMats[i%flowerMats.length],x,.42,z);
+}
+
+function resize(){
+ camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();
+ renderer.setSize(innerWidth,innerHeight);
+ renderer.setPixelRatio(Math.min(devicePixelRatio,1.7));
+}
+addEventListener('resize',resize);
+function animate(){
+ requestAnimationFrame(animate);
+ const dt=Math.min(clock.getDelta(),.035);
+ update(dt);
+ // Ambiente vivo: ondulação suave da água e brisa leve nas copas e samambaias.
+ const ambientTime=performance.now()*.001;
+ const skyTarget=trex.position.x<56?skyColors[0]:(trex.position.x<118?skyColors[1]:skyColors[2]);
+ scene.background.lerp(skyTarget,.018); scene.fog.color.lerp(skyTarget,.018);
+ for(const friend of friends){ friend.position.y=friend.userData.baseY+Math.sin(ambientTime*1.7+friend.userData.phase)*.035; friend.rotation.y=Math.sin(ambientTime*.7+friend.userData.phase)*.035; }
+ for(const item of partyConfetti){ item.mesh.position.y+=Math.sin(ambientTime*2+item.phase)*.0015; item.mesh.rotation.y=ambientTime*.8+item.phase; }
+ lavaMat.emissiveIntensity=.38+Math.sin(ambientTime*2.3)*.10;
+ secretEggHalo.rotation.z=ambientTime*.45;
+ secretEggHalo.material.opacity=.48+Math.sin(ambientTime*2.1)*.12;
+ waterA.position.y=-2.3+Math.sin(ambientTime*1.25)*.035;
+ waterB.position.y=-2.3+Math.sin(ambientTime*1.25+1.1)*.035;
+ waterA.material.opacity=.78+Math.sin(ambientTime*1.7)*.045;
+ waterB.material.opacity=.78+Math.sin(ambientTime*1.7+1.1)*.045;
+ for(const item of swayingFoliage){
+   item.mesh.rotation.z=Math.sin(ambientTime*.8+item.phase)*item.amount;
+ }
+ // gentle idle bob
+ if(!running || paused){ trex.children[1].rotation.z=Math.sin(performance.now()*.002)*.035; }
+ renderer.render(scene,camera);
+}
+animate();
+</script>
+</body>
+</html>
