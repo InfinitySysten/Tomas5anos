@@ -24,6 +24,11 @@
   .panel h1 { margin:0 0 8px; font-size:clamp(26px,6vw,40px); line-height:1.05; }
   .panel p { line-height:1.45; }
   .start { border:0; border-radius:16px; background:#28784b; color:white; padding:14px 24px; font-size:18px; font-weight:900; cursor:pointer; }
+  .choice { text-align:left; display:block; width:100%; border:3px solid transparent; }
+  .choice small { display:block; margin-top:4px; font-size:12px; font-weight:600; opacity:.88; }
+  .choice.selected { border-color:#e9b84e; box-shadow:0 0 0 3px #e9b84e55; }
+  .selection-note { background:#e8dfbd; border-radius:14px; padding:10px 12px; margin:10px 0; font-size:14px; }
+  .challenge-note { text-align:left; background:#e8dfbd; border-radius:14px; padding:12px 16px; margin:12px 0; line-height:1.45; }
   .small { font-size:13px; opacity:.8; }
   @media (min-width:850px) { #controls { opacity:.78; } .control { width:60px;height:60px; } #jump { width:72px;height:72px; } }
 </style>
@@ -31,7 +36,7 @@
 <body>
 <canvas id="game"></canvas>
 <div id="hud">
-  <div class="pill">🥚 Ovos: <span id="eggs">0</span>/12</div>
+  <div class="pill">🥚 Ovos: <span id="eggs">0</span>/<span id="eggTotal">12</span></div>
   <div style="display:flex;gap:8px;align-items:center">
     <div class="pill" id="stage">🌿 Floresta tropical</div>
     <button class="pill" id="pause" aria-label="Pausar">Ⅱ</button>
@@ -156,6 +161,27 @@ platform(172,10,0,0,5,volcanicTop,mat('#654d49'));
 const waterMat = new THREE.MeshStandardMaterial({color:'#47b8c6', transparent:true, opacity:.85, roughness:.35});
 const waterA=box(60,.12,8,waterMat,24,-2.3,-.5);
 const waterB=box(60,.12,8,waterMat,43,-2.3,-.5);
+// Poças decorativas com anéis de ondulação, posicionadas fora da faixa de corrida.
+const puddles=[];
+function makePuddle(x,z,scale=1){
+  const group=new THREE.Group(); scene.add(group); group.position.set(x,.19,z); group.scale.setScalar(scale); group.renderOrder=2;
+  const surface=new THREE.Mesh(new THREE.CircleGeometry(1.0,24),waterMat);
+  surface.rotation.x=-Math.PI/2; surface.scale.set(1.45,.62,1); surface.castShadow=false; surface.renderOrder=2; group.add(surface);
+  const ripple=new THREE.Mesh(new THREE.TorusGeometry(.62,.025,8,28),new THREE.MeshBasicMaterial({color:'#a9f1e5',transparent:true,opacity:.58}));
+  ripple.rotation.x=Math.PI/2; ripple.scale.set(1.45,.62,1); ripple.renderOrder=3; group.add(ripple);
+  puddles.push({group,ripple,phase:Math.random()*6});
+}
+// Poças ficam sobre plataformas, em uma faixa lateral segura e visível para a câmera.
+makePuddle(2.2,-1.18,.72); makePuddle(27.0,-1.55,.85); makePuddle(74.2,-1.55,.9); makePuddle(130.0,-1.18,.8);
+
+// Palmeiras em camadas para reforçar a leitura tropical do fundo.
+for(const [x,z,h] of [[-6,-8,3.7],[18,-8.5,4.2],[58,-8,4.5],[100,-8.5,3.8],[124,-8,4.4]]){
+  const palmTrunk=box(.22,h,.22,brown,x,h/2-.02,z); palmTrunk.rotation.z=(x%2?-.10:.08); palmTrunk.castShadow=false;
+  for(let leafIndex=0;leafIndex<6;leafIndex++){
+    const palmLeaf=sphere(.16,.85,.10,leaf, x+Math.cos(leafIndex*Math.PI/3)*.62,h-.02,z+Math.sin(leafIndex*Math.PI/3)*.42);
+    palmLeaf.rotation.z=(leafIndex%2?-.35:.35); palmLeaf.castShadow=false;
+  }
+}
 
 // Friendly 3D T-Rex: rounded shapes, expressive face and articulated limbs
 const trex = new THREE.Group(); scene.add(trex);
@@ -163,61 +189,61 @@ const skin = mat('#58b94f'), skinLight = mat('#7bd35f'), skinDark = mat('#398d42
 const cream = mat('#e6eaa7'), mouthMat = mat('#49312f'), toothMat = mat('#fff4d7');
 const eyeWhite = mat('#fffdf0'), irisMat = mat('#6b482c'), pupilMat = mat('#18251d');
 const clawMat = mat('#f1d9a0');
-// Body and chest
-sphere(.76,.63,.66,skin,-.08,.98,0,trex);
-sphere(.47,.57,.48,cream,.30,.82,.37,trex);
-sphere(.52,.43,.50,skin,.36,1.28,0,trex);
+// Body and chest: a broader torso and a lifted, unmistakable theropod stance.
+sphere(.88,.70,.72,skin,-.08,1.00,0,trex);
+sphere(.52,.63,.52,cream,.30,.83,.40,trex);
+sphere(.60,.48,.56,skin,.40,1.34,0,trex);
 // Cabeça articulada: o pivô permite inclinar e reagir sem alterar a física do corpo.
 const headPivot = new THREE.Group();
 headPivot.position.set(.45,1.55,0);
 trex.add(headPivot);
 const headSphere = (rx,ry,rz,material,x,y,z) =>
   sphere(rx,ry,rz,material,x-.45,y-1.55,z,headPivot);
-// Neck and oversized head
-headSphere(.43,.52,.43,skin,.48,1.47,0);
-headSphere(.53,.48,.48,skin,.73,1.76,0);
-// Broad rounded snout and lower jaw
-headSphere(.52,.27,.43,skinLight,1.04,1.54,.02);
-headSphere(.43,.14,.37,skin,.99,1.34,.02);
-headSphere(.42,.055,.34,mouthMat,1.02,1.405,.035);
+// Neck and oversized head: the blocky profile reads clearly even at a distance.
+headSphere(.48,.58,.47,skin,.48,1.48,0);
+headSphere(.60,.53,.53,skin,.78,1.80,0);
+// Broad muzzle, visible jaw hinge and open smiling mouth.
+headSphere(.64,.30,.47,skinLight,1.13,1.56,.02);
+headSphere(.52,.17,.40,skin,.99,1.32,.02);
+headSphere(.50,.065,.36,mouthMat,1.06,1.405,.035);
 // Tiny friendly teeth along the smile
 for(let i=0;i<4;i++){
-  const tooth=new THREE.Mesh(new THREE.ConeGeometry(.045,.10,8),toothMat);
-  tooth.position.set(.76+i*.16-.45,1.39-1.55,.34); tooth.rotation.z=Math.PI; headPivot.add(tooth);
+  const tooth=new THREE.Mesh(new THREE.ConeGeometry(.055,.12,8),toothMat);
+  tooth.position.set(.76+i*.18-.45,1.39-1.55,.36); tooth.rotation.z=Math.PI; headPivot.add(tooth);
 }
 // Big eyes on both sides, with highlights and blinking
 const eyes=[];
 for(const side of [-1,1]){
-  headSphere(.205,.225,.105,skinDark,.70,1.91,side*.405);
-  const whiteEye=headSphere(.155,.17,.095,eyeWhite,.73,1.92,side*.475);
-  const irisEye=headSphere(.085,.105,.055,irisMat,.77,1.91,side*.548);
-  const pupilEye=headSphere(.050,.072,.035,pupilMat,.785,1.91,side*.588);
-  const shineEye=headSphere(.027,.033,.018,mat('#ffffff'),.80,1.96,side*.615);
+  headSphere(.23,.25,.12,skinDark,.70,1.94,side*.45);
+  const whiteEye=headSphere(.17,.19,.10,eyeWhite,.74,1.95,side*.53);
+  const irisEye=headSphere(.09,.115,.06,irisMat,.78,1.94,side*.60);
+  const pupilEye=headSphere(.052,.078,.038,pupilMat,.80,1.94,side*.64);
+  const shineEye=headSphere(.028,.035,.019,mat('#ffffff'),.82,2.00,side*.67);
   eyes.push([whiteEye,irisEye,pupilEye,shineEye]);
   // nostril and soft brow
-  headSphere(.045,.035,.025,skinDark,1.36,1.61,side*.24);
-  const brow=headSphere(.19,.055,.09,skinDark,.70,2.10,side*.43);
+  headSphere(.055,.04,.028,skinDark,1.48,1.64,side*.26);
+  const brow=headSphere(.22,.06,.10,skinDark,.70,2.14,side*.47);
   brow.rotation.z=.12;
   // Rosy cheek gives the face a softer, child-friendly expression.
-  headSphere(.105,.075,.035,mat('#e98d79'),.88,1.48,side*.405);
+  headSphere(.12,.08,.04,mat('#e98d79'),.92,1.48,side*.43);
 }
-// Small rounded back ridges add a recognizable dinosaur silhouette.
-for(let i=0;i<5;i++){
-  const ridge=new THREE.Mesh(new THREE.ConeGeometry(.13,.27,8),skinDark);
-  ridge.position.set(-.42+i*.27,1.53-Math.abs(2-i)*.035,-.02);
+// Larger triangular back ridges add a recognizable dinosaur silhouette.
+for(let i=0;i<6;i++){
+  const ridge=new THREE.Mesh(new THREE.ConeGeometry(.16,.34,6),skinDark);
+  ridge.position.set(-.55+i*.27,1.58-Math.abs(2.5-i)*.04,-.02);
   ridge.rotation.z=-Math.PI/2;
   trex.add(ridge);
 }
 // Tail, slightly tapered through overlapping rounded segments
-const tailBase=sphere(.30,.29,.58,skin,-.72,1.05,0,trex); tailBase.rotation.z=-.18;
-const tailMid=sphere(.19,.19,.60,skin,-1.20,.88,0,trex); tailMid.rotation.z=-.28;
-const tailTip=sphere(.10,.11,.46,skinDark,-1.64,.66,0,trex); tailTip.rotation.z=-.35;
+const tailBase=sphere(.36,.34,.72,skin,-.82,1.08,0,trex); tailBase.rotation.z=-.18;
+const tailMid=sphere(.23,.23,.78,skin,-1.42,.86,0,trex); tailMid.rotation.z=-.28;
+const tailTip=sphere(.12,.13,.60,skinDark,-2.02,.62,0,trex); tailTip.rotation.z=-.35;
 // Small arms with two visible claws
 const arms=[];
 for(const side of [-1,1]){
-  const arm=new THREE.Group(); arm.position.set(.35,1.25,side*.40); trex.add(arm);
-  const upper=sphere(.12,.22,.13,skinDark,0,-.10,0,arm); upper.rotation.z=-.25;
-  const hand=sphere(.12,.13,.13,skinLight,.07,-.27,0,arm);
+  const arm=new THREE.Group(); arm.position.set(.42,1.30,side*.46); trex.add(arm);
+  const upper=sphere(.14,.24,.15,skinDark,0,-.10,0,arm); upper.rotation.z=-.25;
+  const hand=sphere(.14,.15,.14,skinLight,.08,-.29,0,arm);
   for(let c=0;c<2;c++){
     const claw=sphere(.035,.07,.035,clawMat,.13,-.31,(c-.5)*.10,arm); claw.rotation.z=-.35;
   }
@@ -226,10 +252,10 @@ for(const side of [-1,1]){
 // Short legs with broad feet and three rounded toes
 const legs=[];
 for(const side of [-1,1]){
-  const leg=new THREE.Group(); leg.position.set(-.20,.52,side*.32); trex.add(leg);
-  sphere(.22,.32,.21,skinDark,0,-.12,0,leg);
-  sphere(.27,.14,.27,skinLight,.13,-.35,.05,leg);
-  for(let t=0;t<3;t++) sphere(.075,.065,.075,clawMat,.31,-.38,(t-1)*.13+.05,leg);
+  const leg=new THREE.Group(); leg.position.set(-.20,.57,side*.36); trex.add(leg);
+  sphere(.25,.36,.24,skinDark,0,-.12,0,leg);
+  sphere(.31,.16,.30,skinLight,.16,-.39,.05,leg);
+  for(let t=0;t<3;t++) sphere(.085,.07,.085,clawMat,.36,-.43,(t-1)*.15+.05,leg);
   legs.push(leg);
 }
 trex.position.set(-4,.16,0);
@@ -247,6 +273,23 @@ makeEgg(4,.16,0); makeEgg(36.2,.16,secretLaneZ); makeEgg(34,.16,0);
 makeEgg(18,.16,0); // floresta: quarto ovo
 makeEgg(64,.16,0); makeEgg(78,.16,0); makeEgg(86.2,.16,secretLaneZ); makeEgg(103,.16,0);
 makeEgg(130,.16,0); makeEgg(137,.16,0); makeEgg(143.2,.16,secretLaneZ); makeEgg(166,.16,0);
+// Conteúdo do modo desafio: cristais colecionáveis e obstáculos móveis.
+const challengeTokens=[], challengeHazards=[];
+function makeChallengeToken(x,z){
+ const g=new THREE.Group(); scene.add(g); g.position.set(x,.25,z); g.visible=false;
+ const crystal=new THREE.Mesh(new THREE.OctahedronGeometry(.28,0),mat('#78f0e1')); crystal.castShadow=true; g.add(crystal);
+ const halo=new THREE.Mesh(new THREE.TorusGeometry(.42,.025,8,20),new THREE.MeshBasicMaterial({color:'#d2fff5',transparent:true,opacity:.7})); halo.rotation.x=Math.PI/2; g.add(halo);
+ challengeTokens.push({group:g,crystal,halo,collected:false,baseX:x,baseZ:z,phase:Math.random()*6});
+}
+function makeChallengeHazard(x,z){
+ const g=new THREE.Group(); scene.add(g); g.position.set(x,.72,z); g.visible=false;
+ const fire=sphere(.34,.34,.34,mat('#ff633c'),0,0,0,g); fire.material.emissive.set('#8d1e15'); fire.material.emissiveIntensity=.8;
+ const ring=new THREE.Mesh(new THREE.TorusGeometry(.52,.045,8,18),new THREE.MeshBasicMaterial({color:'#ffcf54',transparent:true,opacity:.8})); ring.rotation.x=Math.PI/2; g.add(ring);
+ challengeHazards.push({group:g,ring,baseX:x,baseZ:z,phase:Math.random()*6});
+}
+// Todos os itens ficam dentro do retângulo de uma plataforma, inclusive nas transições.
+for(const [x,z] of [[4,0],[16,0],[27,0],[36,0],[64,0],[78,0],[105,0],[130,0]]) makeChallengeToken(x,z);
+for(const [x,z] of [[11,-.8],[35,.8],[65,-.8],[79,.8],[105,-.8],[130,.8],[150,-.8]]) makeChallengeHazard(x,z);
 // Halo discreto destaca o ovo opcional na passarela elevada.
 const secretEggHalo=new THREE.Mesh(new THREE.TorusGeometry(.48,.035,8,28),new THREE.MeshBasicMaterial({color:'#ffe28a',transparent:true,opacity:.62}));
 secretEggHalo.position.set(36.2,.34,secretLaneZ); secretEggHalo.rotation.x=Math.PI/2; scene.add(secretEggHalo);
@@ -303,37 +346,73 @@ for(const x of [124,134,148,158]){
 function makeFriend(kind,x,z,bodyColor,detailColor){
  const g=new THREE.Group(); scene.add(g); g.position.set(x,.16,z);
  const bm=mat(bodyColor), dm=mat(detailColor), creamFriend=mat('#e9e5b5');
- sphere(.62,.48,.48,bm,0,.83,0,g);
- sphere(.43,.52,.40,bm,.36,1.23,0,g);
- sphere(.48,.25,.37,bm,.65,1.16,.02,g);
- sphere(.35,.12,.30,creamFriend,.67,.96,.02,g);
- sphere(.10,.12,.08,mat('#fffdf0'),.50,1.37,.34,g);
- sphere(.045,.065,.04,mat('#1c2921'),.53,1.37,.40,g);
- for(let i=0;i<4;i++) sphere(.09,.20,.09,dm,-.28+i*.18,1.23,-.28,g);
+ const accent = kind==='trike' ? mat('#f2c66b') : kind==='brachio' ? mat('#d9e78b') : mat('#b87949');
+ const friendLegs=[], friendArms=[];
+ // Quatro volumes bem separados: tronco, pescoço, cabeça e focinho.
+ sphere(.76,.56,.58,bm,0,.86,0,g);
+ // O braquiossauro usa apenas a cabeça alta abaixo; não recebe o rosto genérico.
+ if(kind!=='brachio'){
+   sphere(.48,.58,.46,bm,.38,1.28,0,g);
+   sphere(.56,.31,.43,bm,.72,1.20,0,g);
+   sphere(.40,.14,.33,creamFriend,.75,1.00,.03,g);
+   sphere(.13,.14,.09,mat('#fffdf0'),.56,1.48,.38,g);
+   sphere(.055,.07,.045,mat('#1c2921'),.59,1.48,.44,g);
+ }
+ // Cauda grossa e pernas plantadas deixam o perfil legível como dinossauro.
+ const tailBase=sphere(.30,.27,.65,bm,-.68,.90,0,g); tailBase.rotation.z=-.22;
+ const tailTip=sphere(.16,.17,.62,dm,-1.18,.72,0,g); tailTip.rotation.z=-.35;
+ // Marcas de pele por espécie: manchas, faixas e placas contrastantes.
+ if(kind==='trike'){
+   for(const side of [-1,1]){
+     sphere(.15,.18,.035,accent,-.05,1.08,side*.57,g);
+     sphere(.10,.12,.03,accent,.28,1.26,side*.49,g);
+   }
+ } else if(kind==='brachio'){
+   for(let i=0;i<4;i++){
+     const stripe=box(.34,.10,.52,accent,.36,1.55+i*.34,0,g);
+     stripe.rotation.z=-.18;
+   }
+   sphere(.13,.09,.08,accent,.82,2.98,.31,g);
+ } else {
+   for(let i=0;i<5;i++){
+     const plate=sphere(.16,.22,.10,accent,-.48+i*.18,1.48,(i%2?-.40:.40),g);
+     plate.rotation.z=(i%2?-.18:.18);
+   }
+ }
  for(const side of [-1,1]){
-  sphere(.14,.25,.14,bm,-.2,.38,side*.27,g);
-  sphere(.20,.10,.18,dm,-.08,.23,side*.27,g);
+   const leg=sphere(.22,.35,.22,bm,-.25,.38,side*.32,g);
+   const foot=sphere(.28,.14,.28,dm,.00,.19,side*.32,g);
+   friendLegs.push({leg,foot,side});
+   for(let t=0;t<3;t++) sphere(.065,.055,.07,creamFriend,.18,.14,(t-1)*.12+side*.02,g);
+ }
+ for(let i=0;i<4;i++) sphere(.11,.24,.11,dm,-.35+i*.20,1.25,-.34,g);
+ for(const side of [-1,1]){
+  const arm=sphere(.12,.22,.12,bm,.30,1.10,side*.42,g);
+  sphere(.16,.10,.16,dm,.40,.92,side*.42,g);
+  friendArms.push({arm,side});
  }
  if(kind==='trike'){
-  const frill=sphere(.39,.38,.12,dm,.25,1.52,0,g);
+  const frill=sphere(.52,.50,.14,dm,.28,1.61,0,g);
   for(let i=0;i<3;i++){
-   const horn=new THREE.Mesh(new THREE.ConeGeometry(.075,.34,8),creamFriend);
-   horn.position.set(.70+i*.13,1.37+(i===1?.14:0),i===0?-.19:(i===2?.19:0)); horn.rotation.z=-.85; g.add(horn);
+   const horn=new THREE.Mesh(new THREE.ConeGeometry(.10,.42,8),creamFriend);
+   horn.position.set(.76+i*.15,1.43+(i===1?.16:0),i===0?-.25:(i===2?.25:0)); horn.rotation.z=-.85; g.add(horn);
   }
-  const nose=new THREE.Mesh(new THREE.ConeGeometry(.10,.28,8),creamFriend); nose.position.set(.94,1.29,0); nose.rotation.z=-Math.PI/2; g.add(nose);
+  const nose=new THREE.Mesh(new THREE.ConeGeometry(.12,.32,8),creamFriend); nose.position.set(1.04,1.28,0); nose.rotation.z=-Math.PI/2; g.add(nose);
  } else if(kind==='brachio'){
-  const neck=sphere(.18,.78,.18,bm,.35,1.95,0,g); neck.rotation.z=-.22;
-  sphere(.29,.25,.27,bm,.56,2.65,0,g);
-  sphere(.055,.06,.05,mat('#fffdf0'),.70,2.68,.22,g);
-  sphere(.025,.035,.025,mat('#1c2921'),.72,2.68,.26,g);
+  const neck=sphere(.24,1.05,.24,bm,.38,2.08,0,g); neck.rotation.z=-.18;
+  sphere(.37,.30,.34,bm,.68,2.97,0,g);
+  sphere(.30,.14,.24,creamFriend,.87,2.87,0,g);
+  sphere(.065,.07,.05,mat('#fffdf0'),.83,3.06,.25,g);
+  sphere(.03,.04,.028,mat('#1c2921'),.85,3.07,.29,g);
  } else {
-  const shell=sphere(.48,.38,.48,dm,-.10,1.08,0,g);
-  for(let i=0;i<5;i++){
-   const spike=new THREE.Mesh(new THREE.ConeGeometry(.10,.32,7),creamFriend);
-   spike.position.set(-.42+i*.16,1.40,(i%2?-.28:.28)); g.add(spike);
+  const shell=sphere(.60,.46,.58,dm,-.12,1.12,0,g);
+  for(let i=0;i<6;i++){
+   const spike=new THREE.Mesh(new THREE.ConeGeometry(.12,.38,7),creamFriend);
+   spike.position.set(-.52+i*.18,1.45,(i%2?-.35:.35)); g.add(spike);
   }
-  const club=sphere(.25,.22,.25,dm,-.80,.88,0,g);
+  const club=sphere(.31,.27,.31,dm,-1.03,.78,0,g);
  }
+ g.userData.anim={legs:friendLegs,arms:friendArms,tailBase,tailTip,headBob:kind==='brachio'?g.children[5]:null,phase:Math.random()*6};
  g.userData.baseY=.16; g.userData.phase=Math.random()*6;
  return g;
 }
@@ -358,6 +437,29 @@ for(let i=0;i<24;i++){
 // Controls
 const keys={left:false,right:false,up:false,down:false};
 let jumpQueued=false, running=false, paused=false, finished=false;
+// Áudio procedural: funciona sem downloads e respeita a política de autoplay do navegador.
+let audioCtx=null, audioMaster=null, audioStarted=false;
+function startAudio(){
+  if(audioStarted) return;
+  const AudioContext=window.AudioContext||window.webkitAudioContext;
+  if(!AudioContext) return;
+  audioCtx=new AudioContext(); audioMaster=audioCtx.createGain(); audioMaster.gain.value=.16; audioMaster.connect(audioCtx.destination);
+  const drone=audioCtx.createOscillator(), droneGain=audioCtx.createGain();
+  drone.type='sine'; drone.frequency.value=82; droneGain.gain.value=.045; drone.connect(droneGain).connect(audioMaster); drone.start();
+  const wind=audioCtx.createOscillator(), windGain=audioCtx.createGain();
+  wind.type='triangle'; wind.frequency.value=137; windGain.gain.value=.018; wind.connect(windGain).connect(audioMaster); wind.start();
+  audioStarted=true;
+}
+function sfx(type){
+  if(!audioStarted||!audioCtx) return;
+  const now=audioCtx.currentTime, osc=audioCtx.createOscillator(), gain=audioCtx.createGain();
+  const settings={jump:[260,.12,.08],egg:[620,.22,.12],land:[120,.10,.06],fall:[75,.28,.07],finish:[420,.45,.10]}[type]||[220,.1,.05];
+  osc.type=type==='fall'?'sawtooth':'sine'; osc.frequency.setValueAtTime(settings[0],now);
+  if(type==='egg'||type==='finish') osc.frequency.exponentialRampToValueAtTime(settings[0]*1.8,now+settings[1]);
+  else if(type==='fall') osc.frequency.exponentialRampToValueAtTime(42,now+settings[1]);
+  gain.gain.setValueAtTime(settings[2],now); gain.gain.exponentialRampToValueAtTime(.001,now+settings[1]);
+  osc.connect(gain).connect(audioMaster); osc.start(now); osc.stop(now+settings[1]+.03);
+}
 const held = (id,key) => {
  const el=document.getElementById(id);
  const on=e=>{e.preventDefault(); keys[key]=true;};
@@ -386,10 +488,12 @@ document.getElementById('pause').onclick=togglePause;
 function togglePause(){
  if(!running || finished) return;
  paused=!paused;
- document.getElementById('message').textContent=paused?'Aventura pausada':'Continue procurando os ovos!';
+ document.getElementById('message').textContent=paused?'Aventura pausada':challengeMode?'Colete os cristais e alcance a meta!':'Continue procurando os ovos!';
 }
 document.getElementById('start').onclick=()=>{
  document.getElementById('overlay').style.display='none';
+ startAudio();
+ if(selectionScreen){ selectionScreen=false; document.getElementById('start').style.display='block'; running=true; document.getElementById('message').textContent='Explore com seu novo dinossauro!'; return; }
  running=true;
 };
 const overlay=(title,body,button)=>{
@@ -398,6 +502,70 @@ const overlay=(title,body,button)=>{
  document.getElementById('start').textContent=button;
  document.getElementById('overlay').style.display='flex';
 };
+let selectedDino='trex', challengeMode=false, challengeCollected=0, dinoAccessory=null, selectionScreen=false;
+function applyDino(type){
+ selectedDino=type;
+ const palettes={trex:['#58b94f','#7bd35f','#398d42','#e6eaa7'],trike:['#e26c55','#f09a65','#a53f42','#f2d38b'],anky:['#5e8fd0','#80b8e8','#315d9d','#e9d49b']};
+ const p=palettes[type]||palettes.trex;
+ skin.color.set(p[0]); skinLight.color.set(p[1]); skinDark.color.set(p[2]); cream.color.set(p[3]);
+ if(dinoAccessory) trex.remove(dinoAccessory);
+ dinoAccessory=new THREE.Group(); trex.add(dinoAccessory);
+ if(type==='trike'){
+   sphere(.58,.48,.10,mat('#d94d63'),.30,1.70,0,dinoAccessory);
+   for(const z of [-.23,0,.23]){ const horn=new THREE.Mesh(new THREE.ConeGeometry(.10,.38,8),clawMat); horn.position.set(.84,1.58,z); horn.rotation.z=-.9; dinoAccessory.add(horn); }
+ } else if(type==='anky'){
+   sphere(.68,.48,.60,mat('#426fae'),-.12,1.18,0,dinoAccessory);
+   for(let i=0;i<5;i++){ const plate=new THREE.Mesh(new THREE.ConeGeometry(.13,.30,7),clawMat); plate.position.set(-.54+i*.22,1.55,(i%2?-.38:.38)); dinoAccessory.add(plate); }
+   sphere(.34,.30,.34,mat('#315d9d'),-1.85,.62,0,dinoAccessory);
+ }
+ document.getElementById('message').textContent=type==='trex'?'T-Rex selecionado!':type==='trike'?'Tricerátops selecionado!':'Anquilossauro selecionado!';
+}
+function showUnlockScreen(){
+ running=false;
+ selectionScreen=true;
+ overlay('Novos dinossauros desbloqueados! 🥚','Você encontrou todos os 12 ovos! Escolha um personagem para a próxima aventura. O contorno dourado mostra sua escolha atual.<div class="selection-note" id="selectedDinoInfo">Personagem atual: T-Rex — equilibrado e pronto para explorar.</div><div id="dinoChoices" style="display:grid;gap:8px"><button class="start choice selected" data-dino="trex">🦖 T-Rex<small>Equilibrado: salto alto, velocidade média e controle fácil.</small></button><button class="start choice" data-dino="trike">🦏 Tricerátops<small>Resistente: visual robusto e ótimo para atravessar áreas perigosas.</small></button><button class="start choice" data-dino="anky">🛡️ Anquilossauro<small>Tanque: carapaça pesada, presença forte e estilo defensivo.</small></button><button class="start" data-challenge="1">🔥 Ver instruções do modo desafio</button></div>','Escolher dinossauro');
+ document.getElementById('start').style.display='none';
+ document.getElementById('start').removeAttribute('data-start-challenge');
+}
+function showChallengeBriefing(){
+ selectionScreen=true;
+ overlay('Modo desafio: Vale dos perigos! 🔥','Antes de começar, veja o que cada elemento faz no mapa:<div class="challenge-note"><b>💎 Cristais azuis:</b> colete os 8 para liberar a meta.<br><b>🔥 Obstáculos móveis:</b> encostar neles faz você voltar ao último ponto seguro.<br><b>🟫 Plataformas:</b> são áreas sólidas; use o salto para atravessar os vãos.<br><b>💧 Poças:</b> são decorativas e não causam dano.<br><b>🎮 Controles:</b> setas ou botões da tela para andar, ↖↘ para trocar de trilha e ↑/espaço para pular.</div><b>Objetivo:</b> pegue os 8 cristais, desvie dos obstáculos e atravesse a meta final.','Começar desafio');
+ document.getElementById('start').style.display='block';
+ document.getElementById('start').dataset.startChallenge='1';
+}
+function startChallenge(){
+ challengeMode=true; challengeCollected=0; selectedDino=selectedDino==='trex'?'trike':selectedDino;
+ applyDino(selectedDino);
+ trex.position.set(-4,.16,0); vx=0; vy=0; grounded=true; lastSafeX=-4; lastSafeY=.16; lastSafeZ=0;
+ for(const egg of eggs) egg.group.visible=false;
+ for(const token of challengeTokens){ token.collected=false; token.group.visible=true; }
+ for(const hazard of challengeHazards) hazard.group.visible=true;
+ document.getElementById('eggs').textContent='0';
+ document.getElementById('eggTotal').textContent='8';
+ document.getElementById('stage').textContent='🔥 Desafio extremo';
+ document.getElementById('message').textContent='Colete os 8 cristais e desvie dos obstáculos!';
+ selectionScreen=false;
+ document.getElementById('overlay').style.display='none'; document.getElementById('start').style.display='block';
+ document.getElementById('start').removeAttribute('data-start-challenge');
+ startAudio();
+ running=true; finished=false;
+}
+document.addEventListener('click',e=>{
+ const dino=e.target.closest('[data-dino]');
+ if(dino){
+   applyDino(dino.dataset.dino);
+   const names={trex:'T-Rex',trike:'Tricerátops',anky:'Anquilossauro'};
+   const descriptions={trex:'equilibrado e pronto para explorar',trike:'resistente e robusto',anky:'defensivo e protegido pela carapaça'};
+   const info=document.getElementById('selectedDinoInfo');
+   if(info) info.textContent='Personagem escolhido: '+names[dino.dataset.dino]+' — '+descriptions[dino.dataset.dino]+'.';
+   document.querySelectorAll('[data-dino]').forEach(button=>button.classList.toggle('selected',button===dino));
+   document.getElementById('start').style.display='block';
+   document.getElementById('start').textContent='Começar com '+names[dino.dataset.dino];
+   return;
+ }
+ if(e.target.closest('[data-challenge]')) showChallengeBriefing();
+ if(e.target.closest('[data-start-challenge]')){ selectionScreen=false; startChallenge(); }
+});
 document.getElementById('start').addEventListener('click',()=>{
  if(finished){ location.reload(); }
 });
@@ -417,8 +585,10 @@ function update(dt){
  const region=trex.position.x<56?0:(trex.position.x<118?1:2);
  if(region!==currentRegion){
    currentRegion=region;
-   document.getElementById('stage').textContent=regionData[region].label;
-   document.getElementById('message').textContent=regionData[region].message;
+   if(!challengeMode){
+     document.getElementById('stage').textContent=regionData[region].label;
+     document.getElementById('message').textContent=regionData[region].message;
+   }
  }
  const speed=6.2, accel=22, depthSpeed=5.2;
  const dir=(keys.right?1:0)-(keys.left?1:0);
@@ -428,7 +598,7 @@ function update(dt){
  const depthDir=(keys.down?1:0)-(keys.up?1:0);
  trex.position.z += depthDir*depthSpeed*dt;
  trex.position.z=Math.max(-5.8,Math.min(2.8,trex.position.z));
- if(jumpQueued && grounded){vy=8.4; grounded=false;}
+ if(jumpQueued && grounded){vy=8.4; grounded=false; sfx('jump');}
  jumpQueued=false;
  const previousY=trex.position.y;
  vy-=19*dt;
@@ -449,31 +619,66 @@ function update(dt){
      trex.position.y=landingTop;
      vy=0;
      grounded=true;
+     if(previousY-trex.position.y>.35) sfx('land');
    }
  }
  // Safe checkpoint updates, including the height of raised platforms.
  if(grounded){lastSafeX=trex.position.x; lastSafeY=trex.position.y; lastSafeZ=trex.position.z;}
  if(trex.position.y < -4){
+   sfx('fall');
    trex.position.set(lastSafeX,lastSafeY,lastSafeZ); vy=0; vx=0; grounded=true;
    document.getElementById('message').textContent='Ops! Vamos tentar de novo!';
-   setTimeout(()=>{if(running&&!paused)document.getElementById('message').textContent='Encontre os ovos e explore a floresta!';},1400);
+   setTimeout(()=>{if(running&&!paused&&!challengeMode)document.getElementById('message').textContent='Encontre os ovos e explore a floresta!';},1400);
  }
  // Eggs
- for(const egg of eggs){
-   if(egg.collected) continue;
-   egg.group.rotation.y += dt*1.2;
-   egg.group.position.y=egg.baseY+Math.sin(performance.now()*.002+egg.group.position.x)*.12;
-   if(trex.position.distanceTo(egg.group.position)<1.25 && Math.abs(trex.position.y-egg.baseY)<1.7){
-     egg.collected=true; egg.group.visible=false; collected++;
-     document.getElementById('eggs').textContent=collected;
-     document.getElementById('message').textContent='Muito bem! Você encontrou um ovo!';
-     setTimeout(()=>{if(running&&!paused)document.getElementById('message').textContent='Continue explorando a floresta!';},1300);
+ if(!challengeMode){
+   for(const egg of eggs){
+     if(egg.collected) continue;
+     egg.group.rotation.y += dt*1.2;
+     egg.group.position.y=egg.baseY+Math.sin(performance.now()*.002+egg.group.position.x)*.12;
+     if(trex.position.distanceTo(egg.group.position)<1.25 && Math.abs(trex.position.y-egg.baseY)<1.7){
+       egg.collected=true; egg.group.visible=false; collected++; sfx('egg');
+       document.getElementById('eggs').textContent=collected;
+       document.getElementById('message').textContent='Muito bem! Você encontrou um ovo!';
+       setTimeout(()=>{if(running&&!paused&&!challengeMode)document.getElementById('message').textContent='Continue explorando a floresta!';},1300);
+     }
+   }
+ }
+ // Modo desafio: cristais substituem os ovos e os obstáculos devolvem o jogador ao último ponto seguro.
+ if(challengeMode){
+   for(const token of challengeTokens){
+     if(token.collected) continue;
+     token.group.rotation.y+=dt*2.2;
+     token.group.position.y=token.group.position.y;
+     if(trex.position.distanceTo(token.group.position)<1.15){
+       token.collected=true; token.group.visible=false; challengeCollected++; sfx('egg');
+       document.getElementById('eggs').textContent=challengeCollected;
+       document.getElementById('message').textContent='Cristal coletado! '+challengeCollected+'/8';
+     }
+   }
+   for(const hazard of challengeHazards){
+     const wave=Math.sin(performance.now()*.003+hazard.phase);
+     hazard.group.position.y=.72+wave*.22;
+     hazard.group.position.z=hazard.baseZ+wave*.75;
+     hazard.ring.rotation.z+=dt*2.5;
+     if(trex.position.distanceTo(hazard.group.position)<.82){
+       sfx('fall'); trex.position.set(lastSafeX,lastSafeY,lastSafeZ); vx=0; vy=0;
+       document.getElementById('message').textContent='Obstáculo atingido! Tente outra rota!';
+     } else if(trex.position.distanceTo(hazard.group.position)<1.25){
+       // Raspar na borda do obstáculo desacelera; o retorno acontece apenas no impacto direto.
+       vx*=.78;
+     }
    }
  }
  // finish gate
- if(trex.position.x>174){
+ if((!challengeMode && trex.position.x>174) || (challengeMode && trex.position.x>173.2 && challengeCollected>=challengeTokens.length)){
+   sfx('finish');
+   if(!challengeMode && collected===eggs.length){
+     showUnlockScreen();
+     return;
+   }
    finished=true; running=false;
-   overlay('A ilha está salva! 🦖','Você atravessou as três regiões e encontrou <b>'+collected+' de 12 ovos</b>.<br><br>Seus amigos estão reunidos para comemorar!<br><br><b>Parabéns, pequeno explorador!</b>','Jogar novamente');
+   overlay(challengeMode?'Desafio concluído! 🔥':'A ilha está salva! 🦖',challengeMode?'Você coletou os <b>8 cristais</b> e venceu o percurso extremo!<br><br><b>Dinossauro campeão: '+(selectedDino==='trike'?'Tricerátops':selectedDino==='anky'?'Anquilossauro':'T-Rex')+'</b>':'Você atravessou as três regiões e encontrou <b>'+collected+' de 12 ovos</b>.<br><br>Seus amigos estão reunidos para comemorar!<br><br><b>Parabéns, pequeno explorador!</b>','Jogar novamente');
  }
  // animation and facing
  if(dir) trex.rotation.y = dir<0 ? Math.PI : 0;
@@ -569,7 +774,24 @@ function animate(){
  const ambientTime=performance.now()*.001;
  const skyTarget=trex.position.x<56?skyColors[0]:(trex.position.x<118?skyColors[1]:skyColors[2]);
  scene.background.lerp(skyTarget,.018); scene.fog.color.lerp(skyTarget,.018);
- for(const friend of friends){ friend.position.y=friend.userData.baseY+Math.sin(ambientTime*1.7+friend.userData.phase)*.035; friend.rotation.y=Math.sin(ambientTime*.7+friend.userData.phase)*.035; }
+ for(const friend of friends){
+   const a=friend.userData.anim;
+   const phase=a.phase;
+   const walk=Math.sin(ambientTime*4.2+phase);
+   const walkSlow=Math.sin(ambientTime*2.1+phase);
+   friend.position.y=friend.userData.baseY+Math.sin(ambientTime*1.7+friend.userData.phase)*.035;
+   friend.rotation.y=Math.sin(ambientTime*.7+friend.userData.phase)*.035;
+   // Passos alternados e braços acompanhando o ritmo.
+   for(const item of a.legs){
+     item.leg.rotation.z=walk*item.side*.16;
+     item.foot.rotation.z=walk*item.side*.10;
+   }
+   for(const item of a.arms) item.arm.rotation.z=-.12-walk*item.side*.13;
+   a.tailBase.rotation.z=-.22+walkSlow*.10;
+   a.tailTip.rotation.z=-.35+walkSlow*.18;
+   // Pequeno balanço de cabeça/corpo para evitar que pareça um modelo estático.
+   friend.children[1].rotation.z=walkSlow*.025;
+ }
  for(const item of partyConfetti){ item.mesh.position.y+=Math.sin(ambientTime*2+item.phase)*.0015; item.mesh.rotation.y=ambientTime*.8+item.phase; }
  lavaMat.emissiveIntensity=.38+Math.sin(ambientTime*2.3)*.10;
  secretEggHalo.rotation.z=ambientTime*.45;
@@ -578,6 +800,11 @@ function animate(){
  waterB.position.y=-2.3+Math.sin(ambientTime*1.25+1.1)*.035;
  waterA.material.opacity=.78+Math.sin(ambientTime*1.7)*.045;
  waterB.material.opacity=.78+Math.sin(ambientTime*1.7+1.1)*.045;
+ for(const puddle of puddles){
+   const pulse=.92+Math.sin(ambientTime*2.4+puddle.phase)*.10;
+   puddle.ripple.scale.set(1.45*pulse,.62*pulse,1);
+   puddle.ripple.material.opacity=.35+Math.sin(ambientTime*2.4+puddle.phase)*.20;
+ }
  for(const item of swayingFoliage){
    item.mesh.rotation.z=Math.sin(ambientTime*.8+item.phase)*item.amount;
  }
