@@ -20,7 +20,7 @@
   #jump { width:82px; height:82px; border-radius:50%; background:rgba(235,151,43,.92); color:#26351f; }
   #pause { pointer-events:auto; border:0; font-size:20px; cursor:pointer; }
   #overlay { position:fixed; inset:0; z-index:10; display:flex; align-items:center; justify-content:center; padding:22px; background:rgba(7,29,25,.72); }
-  .panel { max-width:460px; width:100%; background:#f7f1d8; color:#253c2b; border-radius:26px; padding:26px; text-align:center; box-shadow:0 12px 50px #0008; }
+  .panel { max-width:460px; width:100%; max-height:calc(100vh - 28px); overflow-y:auto; background:#f7f1d8; color:#253c2b; border-radius:26px; padding:26px; text-align:center; box-shadow:0 12px 50px #0008; }
   .panel h1 { margin:0 0 8px; font-size:clamp(26px,6vw,40px); line-height:1.05; }
   .panel p { line-height:1.45; }
   .start { border:0; border-radius:16px; background:#28784b; color:white; padding:14px 24px; font-size:18px; font-weight:900; cursor:pointer; }
@@ -29,6 +29,14 @@
   .choice.selected { border-color:#e9b84e; box-shadow:0 0 0 3px #e9b84e55; }
   .selection-note { background:#e8dfbd; border-radius:14px; padding:10px 12px; margin:10px 0; font-size:14px; }
   .challenge-note { text-align:left; background:#e8dfbd; border-radius:14px; padding:12px 16px; margin:12px 0; line-height:1.45; }
+  @media (max-width:600px) {
+    #overlay { align-items:flex-start; overflow-y:auto; padding:12px; }
+    .panel { max-height:calc(100vh - 24px); padding:18px; border-radius:20px; margin:auto 0; }
+    .panel h1 { font-size:clamp(24px,7vw,34px); }
+    .choice, .panel .start { padding:11px 14px; font-size:16px; }
+    .choice small { font-size:11px; line-height:1.25; }
+    .challenge-note { padding:10px 12px; font-size:13px; }
+  }
   .small { font-size:13px; opacity:.8; }
   @media (min-width:850px) { #controls { opacity:.78; } .control { width:60px;height:60px; } #jump { width:72px;height:72px; } }
 </style>
@@ -499,6 +507,8 @@ document.getElementById('start').onclick=()=>{
 const overlay=(title,body,button)=>{
  document.querySelector('.panel h1').textContent=title;
  document.querySelector('.panel p').innerHTML=body;
+ const secondary=document.querySelectorAll('.panel p')[1];
+ if(secondary) secondary.style.display='none';
  document.getElementById('start').textContent=button;
  document.getElementById('overlay').style.display='flex';
 };
