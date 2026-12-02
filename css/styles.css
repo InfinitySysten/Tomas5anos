@@ -104,4 +104,59 @@ section{padding:86px 0}
 .video-shell video{display:none;width:100%;border-radius:18px;background:#000}
 .video-note{text-align:center;color:#dcebe1;font-size:.8rem;padding:12px 6px 0}
 .game-section{background:#eaf3d8}.game-frame{background:#173d33;padding:12px;border-radius:26px;box-shadow:var(--shadow)}
-.game-frame iframe{display:block;width:100%;height:min(72vw,650px);min-height:460px;border:0;border-radius:17px;background:#142d28}.game-tip{text-align:center;color:var(--muted);font-size:.9rem;margin:16px auto 0}.rsvp{background:#f7d98d}.rsvp-card{max-width:780px;margin:auto;background:#fffaf0;border-radius:28px;padding:clamp(24px,5vw,48px);box-shadow:var(--shadow);text-align:center}.rsvp-card h2{font-size:clamp(2rem,5vw,3rem);line-height:1;margin:8px 0 12px}.rsvp-card p{color:var(--muted);margin-bottom:0}.rsvp-icon{font-size:3rem}.footer{background:var(--deep);color:#eaf4e9;text-align:center;padding:35px 18px}.footer .footdino{font-size:2.4rem}.footer p{margin:4px;color:#b8d0c2;font-size:.85rem}.float-leaf{position:absolute;opacity:.18;font-size:4rem;pointer-events:none}.lightbox{position:fixed;z-index:20;inset:0;background:#102e29e8;display:grid;grid-template-columns:auto minmax(0,900px) auto;align-items:center;justify-content:center;gap:22px;padding:30px}.lightbox[hidden]{display:none}.lightbox figure{margin:0;text-align:center}.lightbox img{display:block;max-width:min(78vw,900px);max-height:78vh;border-radius:18px;box-shadow:0 20px 60px #0008}.lightbox figcaption{color:#fff;font-weight:900;margin-top:12px}.lightbox-close,.lightbox-arrow{border:1px solid #ffffff66;background:#ffffff18;color:#fff;cursor:pointer;border-radius:50%;width:48px;height:48px;font-size:2rem;line-height:1}.lightbox-close{position:absolute;right:22px;top:18px}.lightbox-close:hover,.lightbox-arrow:hover{background:#fff;color:var(--forest)}@media(max-width:800px){.navlinks{display:none}.menu-toggle{display:block;border:1px solid #ffffff66;background:#ffffff18;color:#fff;border-radius:12px;padding:8px 11px;font-size:1.2rem;cursor:pointer}.mobile-nav{background:var(--deep);padding:0 18px 14px;display:grid;gap:4px;max-height:0;overflow:hidden;transition:max-height .25s}.mobile-nav.open{max-height:240px}.mobile-nav a{padding:9px 0;text-decoration:none;font-weight:800}.hero{min-height:640px}.intro-grid{grid-template-columns:1fr}.intro-art{min-height:250px}.photo-grid{grid-template-columns:repeat(2,1fr)}.event-grid,.attractions{grid-template-columns:1fr 1fr}.lightbox{grid-template-columns:1fr;gap:12px}.lightbox-arrow{position:absolute;top:50%;transform:translateY(-50%)}.lightbox-arrow.prev{left:12px}.lightbox-arrow.next{right:12px}}@media(max-width:520px){section{padding:64px 0}.wrap{width:min(100% - 26px,1120px)}.hero{min-height:620px}.hero-inner{padding-top:110px}.sunball{width:70px;height:70px;right:7%;top:95px}.event-grid,.attractions{grid-template-columns:1fr}.photo-grid{display:flex;overflow-x:auto;overflow-y:hidden;gap:12px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;overscroll-behavior-y:none;touch-action:pan-x}.photo{min-width:calc(84vw);scroll-snap-align:center}.photo:hover{transform:none}.gallery-heading{align-items:center}.gallery-note{font-size:.75rem}.rsvp-card{padding:30px 20px}.game-frame iframe{height:570px;min-height:570px}.lightbox{padding:20px 12px}.lightbox img{max-width:88vw;max-height:70vh}}
+.game-frame iframe{display:block;width:100%;height:min(72vw,650px);min-height:460px;border:0;border-radius:17px;background:#142d28}
+.game-tip{text-align:center;color:var(--muted);font-size:.9rem;margin:16px auto 0}
+.rsvp{background:#f7d98d}
+.rsvp-card{max-width:780px;margin:auto;background:#fffaf0;border-radius:28px;padding:clamp(24px,5vw,48px);box-shadow:var(--shadow);text-align:center}
+.rsvp-card h2{font-size:clamp(2rem,5vw,3rem);line-height:1;margin:8px 0 12px}
+.rsvp-card p{color:var(--muted);margin-bottom:0}
+.rsvp-icon{font-size:3rem}
+.footer{background:var(--deep);color:#eaf4e9;text-align:center;padding:35px 18px}
+.footer 
+.footdino{font-size:2.4rem}
+.footer p{margin:4px;color:#b8d0c2;font-size:.85rem}
+.float-leaf{position:absolute;opacity:.18;font-size:4rem;pointer-events:none}
+.lightbox{position:fixed;z-index:20;inset:0;background:#102e29e8;display:grid;grid-template-columns:auto minmax(0,900px) auto;align-items:center;justify-content:center;gap:22px;padding:30px}
+.lightbox[hidden]{display:none}.lightbox figure{margin:0;text-align:center}
+.lightbox img{display:block;max-width:min(78vw,900px);max-height:78vh;border-radius:18px;box-shadow:0 20px 60px #0008}
+.lightbox figcaption{color:#fff;font-weight:900;margin-top:12px}
+.lightbox-close,
+.lightbox-arrow{border:1px solid #ffffff66;background:#ffffff18;color:#fff;cursor:pointer;border-radius:50%;width:48px;height:48px;font-size:2rem;line-height:1}
+.lightbox-close{position:absolute;right:22px;top:18px}
+.lightbox-close:hover,
+.lightbox-arrow:hover{background:#fff;color:var(--forest)}
+@media(max-width:800px){
+    .navlinks{display:none}
+    .menu-toggle{display:block;border:1px solid #ffffff66;background:#ffffff18;color:#fff;border-radius:12px;padding:8px 11px;font-size:1.2rem;cursor:pointer}
+    .mobile-nav{background:var(--deep);padding:0 18px 14px;display:grid;gap:4px;max-height:0;overflow:hidden;transition:max-height .25s}
+    .mobile-nav.open{max-height:240px}
+    .mobile-nav a{padding:9px 0;text-decoration:none;font-weight:800}
+    .hero{min-height:640px}
+    .intro-grid{grid-template-columns:1fr}
+    .intro-art{min-height:250px}
+    .photo-grid{grid-template-columns:repeat(2,1fr)}
+    .event-grid,
+    .attractions{grid-template-columns:1fr 1fr}
+    .lightbox{grid-template-columns:1fr;gap:12px}
+    .lightbox-arrow{position:absolute;top:50%;transform:translateY(-50%)}
+    .lightbox-arrow.prev{left:12px}
+    .lightbox-arrow.next{right:12px}
+}
+@media(max-width:520px){
+    section{padding:64px 0}
+    .wrap{width:min(100% - 26px,1120px)}
+    .hero{min-height:620px}
+    .hero-inner{padding-top:110px}
+    .sunball{width:70px;height:70px;right:7%;top:95px}
+    .event-grid,
+    .attractions{grid-template-columns:1fr}
+    .photo-grid{display:flex;overflow-x:auto;overflow-y:hidden;gap:12px;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;overscroll-behavior-y:none;touch-action:pan-x}
+    .photo{min-width:calc(84vw);scroll-snap-align:center}
+    .photo:hover{transform:none}
+    .gallery-heading{align-items:center}
+    .gallery-note{font-size:.75rem}
+    .rsvp-card{padding:30px 20px}
+    .game-frame iframe{height:570px;min-height:570px}
+    .lightbox{padding:20px 12px}
+    .lightbox img{max-width:88vw;max-height:70vh}
+}
