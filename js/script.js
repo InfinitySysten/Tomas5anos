@@ -1,4 +1,4 @@
-const CONFIG={mapUrl:'https://maps.google.com/?q=ENDERECO+DO+EVENTO'};
+const CONFIG={mapUrl:'https://maps.google.com/?q=rua+quinze+de+novembro,828,são+francisco,catanduva-sp'};
 
 const mapLink=document.getElementById('mapLink');
 if(mapLink) mapLink.href=CONFIG.mapUrl;
