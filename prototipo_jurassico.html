@@ -533,13 +533,13 @@ function applyDino(type){
 function showUnlockScreen(){
  running=false;
  selectionScreen=true;
- overlay('Novos dinossauros desbloqueados! 🥚','Você encontrou todos os 12 ovos! Escolha um personagem para a próxima aventura. O contorno dourado mostra sua escolha atual.<div class="selection-note" id="selectedDinoInfo">Personagem atual: T-Rex — equilibrado e pronto para explorar.</div><div id="dinoChoices" style="display:grid;gap:8px"><button class="start choice selected" data-dino="trex">🦖 T-Rex<small>Equilibrado: salto alto, velocidade média e controle fácil.</small></button><button class="start choice" data-dino="trike">🦏 Tricerátops<small>Resistente: visual robusto e ótimo para atravessar áreas perigosas.</small></button><button class="start choice" data-dino="anky">🛡️ Anquilossauro<small>Tanque: carapaça pesada, presença forte e estilo defensivo.</small></button><button class="start" data-challenge="1">🔥 Ver instruções do modo desafio</button></div>','Escolher dinossauro');
+ overlay('Novos dinossauros desbloqueados! 🥚','Você encontrou todos os 12 ovos! Escolha um personagem para a próxima aventura. O contorno dourado mostra sua escolha atual.<div class="selection-note" id="selectedDinoInfo">Clice em: Ver Instruções para ir para a próxima fase.</div><div id="dinoChoices" style="display:grid;gap:8px"><button class="start choice selected" data-dino="trex">🦖 T-Rex<small>Equilibrado: salto alto, velocidade média e controle fácil.</small></button><button class="start choice" data-dino="trike">🦏 Tricerátops<small>Resistente: visual robusto e ótimo para atravessar áreas perigosas.</small></button><button class="start choice" data-dino="anky">🛡️ Anquilossauro<small>Tanque: carapaça pesada, presença forte e estilo defensivo.</small></button><button class="start" data-challenge="1">🔥 Ver instruções do modo desafio</button></div>','Escolher dinossauro');
  document.getElementById('start').style.display='none';
  document.getElementById('start').removeAttribute('data-start-challenge');
 }
 function showChallengeBriefing(){
  selectionScreen=true;
- overlay('Modo desafio: Vale dos perigos! 🔥','Antes de começar, veja o que cada elemento faz no mapa:<div class="challenge-note"><b>💎 Cristais azuis:</b> colete os 8 para liberar a meta.<br><b>🔥 Obstáculos móveis:</b> encostar neles faz você voltar ao último ponto seguro.<br><b>🟫 Plataformas:</b> são áreas sólidas; use o salto para atravessar os vãos.<br><b>💧 Poças:</b> são decorativas e não causam dano.<br><b>🎮 Controles:</b> setas ou botões da tela para andar, ↖↘ para trocar de trilha e ↑/espaço para pular.</div><b>Objetivo:</b> pegue os 8 cristais, desvie dos obstáculos e atravesse a meta final.','Começar desafio');
+ overlay('Modo desafio: Vale dos perigos! 🔥','Antes de começar, veja o que cada elemento faz no mapa:<div class="challenge-note"><b>💎 Cristais azuis:</b> são bônus opcionais; tente coletar os 8.<br><b>🔥 Obstáculos móveis:</b> encostar neles faz você voltar ao último ponto seguro.<br><b>🟫 Plataformas:</b> são áreas sólidas; use o salto para atravessar os vãos.<br><b>💧 Poças:</b> são decorativas e não causam dano.<br><b>🎮 Controles:</b> setas ou botões da tela para andar, ↖↘ para trocar de trilha e ↑/espaço para pular.</div><b>Objetivo:</b> desvie dos obstáculos e atravesse a meta final. Os cristais melhoram sua pontuação, mas não bloqueiam a vitória.','Começar desafio');
  document.getElementById('start').style.display='block';
  document.getElementById('start').dataset.startChallenge='1';
 }
@@ -570,7 +570,7 @@ document.addEventListener('click',e=>{
    if(info) info.textContent='Personagem escolhido: '+names[dino.dataset.dino]+' — '+descriptions[dino.dataset.dino]+'.';
    document.querySelectorAll('[data-dino]').forEach(button=>button.classList.toggle('selected',button===dino));
    document.getElementById('start').style.display='block';
-   document.getElementById('start').textContent='Começar com '+names[dino.dataset.dino];
+   document.getElementById('start').textContent='Escolher o '+names[dino.dataset.dino];
    return;
  }
  if(e.target.closest('[data-challenge]')) showChallengeBriefing();
@@ -632,8 +632,15 @@ function update(dt){
      if(previousY-trex.position.y>.35) sfx('land');
    }
  }
- // Safe checkpoint updates, including the height of raised platforms.
- if(grounded){lastSafeX=trex.position.x; lastSafeY=trex.position.y; lastSafeZ=trex.position.z;}
+ // Safe checkpoint updates: only save points well inside a platform, never at its edge.
+ if(grounded){
+   const checkpointMargin=.9;
+   const safeCheckpoint=platforms.some(p=>
+     trex.position.x>p.min+checkpointMargin && trex.position.x<p.max-checkpointMargin &&
+     trex.position.z>p.minZ+checkpointMargin && trex.position.z<p.maxZ-checkpointMargin
+   );
+   if(safeCheckpoint){lastSafeX=trex.position.x; lastSafeY=trex.position.y; lastSafeZ=trex.position.z;}
+ }
  if(trex.position.y < -4){
    sfx('fall');
    trex.position.set(lastSafeX,lastSafeY,lastSafeZ); vy=0; vx=0; grounded=true;
@@ -681,14 +688,14 @@ function update(dt){
    }
  }
  // finish gate
- if((!challengeMode && trex.position.x>174) || (challengeMode && trex.position.x>173.2 && challengeCollected>=challengeTokens.length)){
+ if((!challengeMode && trex.position.x>174) || (challengeMode && trex.position.x>173.2)){
    sfx('finish');
    if(!challengeMode && collected===eggs.length){
      showUnlockScreen();
      return;
    }
    finished=true; running=false;
-   overlay(challengeMode?'Desafio concluído! 🔥':'A ilha está salva! 🦖',challengeMode?'Você coletou os <b>8 cristais</b> e venceu o percurso extremo!<br><br><b>Dinossauro campeão: '+(selectedDino==='trike'?'Tricerátops':selectedDino==='anky'?'Anquilossauro':'T-Rex')+'</b>':'Você atravessou as três regiões e encontrou <b>'+collected+' de 12 ovos</b>.<br><br>Seus amigos estão reunidos para comemorar!<br><br><b>Parabéns, pequeno explorador!</b>','Jogar novamente');
+   overlay(challengeMode?'Desafio concluído! 🔥':'A ilha está salva! 🦖',challengeMode?'Você chegou ao final e coletou <b>'+challengeCollected+' de 8 cristais</b>.<br><br><b>Dinossauro campeão: '+(selectedDino==='trike'?'Tricerátops':selectedDino==='anky'?'Anquilossauro':'T-Rex')+'</b>':'Você atravessou as três regiões e encontrou <b>'+collected+' de 12 ovos</b>.<br><br>Seus amigos estão reunidos para comemorar!<br><br><b>Parabéns, pequeno explorador!</b>','Jogar novamente');
  }
  // animation and facing
  if(dir) trex.rotation.y = dir<0 ? Math.PI : 0;
@@ -707,7 +714,8 @@ function update(dt){
  const blink=blinkPhase>.91 && blinkPhase<.96 ? .12 : 1;
  for(const eye of eyes){ eye[0].scale.y=.17*blink; eye[1].scale.y=.105*blink; eye[2].scale.y=.072*blink; eye[3].scale.y=.033*blink; }
  // Camera follows both axes so the two routes remain readable.
- camera.position.x += (trex.position.x+3-camera.position.x)*Math.min(1,dt*3);
+ const cameraLead=dir<0?-3:dir>0?3:(trex.rotation.y>1?-3:3);
+ camera.position.x += (trex.position.x+cameraLead-camera.position.x)*Math.min(1,dt*3);
  camera.position.z += (trex.position.z+15.2-camera.position.z)*Math.min(1,dt*2);
  camera.lookAt(camera.position.x,2.1,trex.position.z);
 }
